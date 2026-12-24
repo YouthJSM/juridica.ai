@@ -1,0 +1,190 @@
+@import "tailwindcss";
+
+@theme {
+  --color-forest: #145A32;
+  --color-forest-hover: #0F4A28;
+  --color-pine: #0D3B22;
+  --color-sage: #E6F4EC;
+  --color-sage-border: #CFE5D8;
+  --color-coral: #C84B52;
+  --color-coral-text: #A8383F;
+  --color-coral-tint: #FCF2F2;
+  --color-canvas: #F8FAF9;
+  --color-card-border: #E5EBE7;
+  --color-ink: #18211C;
+  --color-muted: #4A5A50;
+
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+  }
+}
+
+/* Full-width responsive app shell */
+.app-shell {
+  width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+}
+
+/* Smooth subtle scrollbars */
+.scroll-area {
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(20, 90, 50, 0.2) transparent;
+}
+.scroll-area::-webkit-scrollbar {
+  width: 4px;
+}
+.scroll-area::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scroll-area::-webkit-scrollbar-thumb {
+  background: rgba(20, 90, 50, 0.2);
+  border-radius: 9999px;
+}
+
+.h-scroll {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.h-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Animated hamburger (--- morphs smoothly into X) */
+.hamburger-line {
+  display: block;
+  width: 18px;
+  height: 2px;
+  background-color: currentColor;
+  border-radius: 9999px;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+  transform-origin: center;
+}
+.hamburger-btn[aria-expanded="true"] .line-1 {
+  transform: translateY(6px) rotate(45deg);
+}
+.hamburger-btn[aria-expanded="true"] .line-2 {
+  opacity: 0;
+  transform: scaleX(0);
+}
+.hamburger-btn[aria-expanded="true"] .line-3 {
+  transform: translateY(-6px) rotate(-45deg);
+}
+
+/* Slide-out drawer */
+.drawer-backdrop {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.26s ease;
+}
+.drawer-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.side-drawer {
+  transform: translateX(-100%);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.side-drawer.open {
+  transform: translateX(0);
+}
+
+/* View transition */
+.view-enter {
+  animation: viewSlideFade 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes viewSlideFade {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Live indicator pulse */
+.pulse-dot {
+  animation: livePulse 2s ease-in-out infinite;
+}
+@keyframes livePulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.86);
+  }
+}
+
+/* Chat typing indicator */
+.typing-dot {
+  animation: typingBounce 1.2s ease-in-out infinite;
+}
+.typing-dot:nth-child(2) {
+  animation-delay: 0.16s;
+}
+.typing-dot:nth-child(3) {
+  animation-delay: 0.32s;
+}
+@keyframes typingBounce {
+  0%, 80%, 100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  40% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+/* Subtle card shadow matching brand system */
+.shadow-card {
+  box-shadow: 0 2px 14px rgba(20, 90, 50, 0.05);
+}
+.shadow-drawer {
+  box-shadow: 14px 0 40px rgba(13, 59, 34, 0.2);
+}
+
+/* Smooth accordion expand/collapse with zero layout jump */
+.accordion-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.accordion-panel[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+.accordion-inner {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-enter,
+  .pulse-dot,
+  .typing-dot {
+    animation: none;
+  }
+  .hamburger-line,
+  .drawer-backdrop,
+  .side-drawer,
+  .accordion-panel {
+    transition-duration: 0.01ms;
+  }
+}
