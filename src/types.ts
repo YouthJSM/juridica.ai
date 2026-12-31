@@ -1,6 +1,18 @@
 export type Language = 'EN' | 'PT' | 'ZU';
 
 export type ViewId =
+  | 'welcome'
+  | 'login'
+  | 'verifyEmail'
+  | 'forgotPassword'
+  | 'registerCommunity'
+  | 'businessRole'
+  | 'registerOrganisation'
+  | 'registerProvider'
+  | 'dashboardCommunity'
+  | 'dashboardOrganisation'
+  | 'dashboardProvider'
+  | 'accountSettings'
   | 'home'
   | 'navigator'
   | 'topics'

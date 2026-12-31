@@ -1,4 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { BusinessRoleView } from './components/auth/BusinessRoleView';
+import { CommunityRegisterView } from './components/auth/CommunityRegisterView';
+import { ForgotPasswordView } from './components/auth/ForgotPasswordView';
+import { LoginView } from './components/auth/LoginView';
+import { OrganisationRegisterView } from './components/auth/OrganisationRegisterView';
+import { ProviderRegisterView } from './components/auth/ProviderRegisterView';
+import { VerifyEmailView } from './components/auth/VerifyEmailView';
+import { WelcomePortalView } from './components/auth/WelcomePortalView';
+import { AccountSettingsView } from './components/dashboards/AccountSettingsView';
+import { CommunityDashboardView } from './components/dashboards/CommunityDashboardView';
+import { OrganisationDashboardView } from './components/dashboards/OrganisationDashboardView';
+import { ProviderDashboardView } from './components/dashboards/ProviderDashboardView';
 import { FaqView } from './components/FaqView';
 import { GetHelpView } from './components/GetHelpView';
 import { Header } from './components/Header';
@@ -7,12 +19,16 @@ import { LawFirmsView } from './components/LawFirmsView';
 import { NavigatorView } from './components/NavigatorView';
 import { OfficesView } from './components/OfficesView';
 import { OfficialLinksView } from './components/OfficialLinksView';
+import { ProtectedRoute } from './components/ProtectedRoute';
 import { SideDrawer } from './components/SideDrawer';
 import { TopicDetailView } from './components/TopicDetailView';
 import { TopicsView } from './components/TopicsView';
+import { useAuth } from './contexts/useAuth';
+import { AUTH_TRANSLATIONS } from './data/authTranslations';
 import { resolveChatReply } from './data/chatKnowledge';
 import { TRANSLATIONS } from './data/translations';
 import type { ChatMessage, Language, TopicId, ViewId } from './types';
+import type { WorkspaceRole } from './types/auth';
 import {
   formatTime,
   loadCheckedItems,
@@ -35,12 +51,28 @@ function createWelcomeMessage(): ChatMessage {
   };
 }
 
+function workspaceToView(workspace: WorkspaceRole): ViewId {
+  switch (workspace) {
+    case 'organisation':
+      return 'dashboardOrganisation';
+    case 'provider':
+      return 'dashboardProvider';
+    default:
+      return 'dashboardCommunity';
+  }
+}
+
 export function App() {
+  const { session, loading: authLoading, isLocalFallback, logout, switchWorkspace } =
+    useAuth();
+
   const [lang, setLang] = useState<Language>(() => loadLanguage());
-  const [view, setView] = useState<ViewId>('home');
+  const [manualView, setManualView] = useState<ViewId | null>(null);
   const [history, setHistory] = useState<ViewId[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedTopicId, setSelectedTopicId] = useState<TopicId>('passport');
+  const [authEmailCtx, setAuthEmailCtx] = useState<string>('');
+  const [devVerifyToken, setDevVerifyToken] = useState<string | undefined>();
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>(
     () => loadCheckedItems()
   );
@@ -57,6 +89,16 @@ export function App() {
   const replyTimerRef = useRef<number | null>(null);
 
   const t = TRANSLATIONS[lang];
+  const authT = AUTH_TRANSLATIONS[lang];
+
+  // Derive default landing view cleanly (no synchronous setState inside useEffect)
+  const view: ViewId =
+    manualView ??
+    (authLoading
+      ? 'welcome'
+      : session
+      ? workspaceToView(session.activeWorkspace)
+      : 'welcome');
 
   useEffect(() => {
     saveLanguage(lang);
@@ -95,38 +137,82 @@ export function App() {
       setDrawerOpen(false);
       if (nextView !== view) {
         setHistory((prev) => [...prev, view]);
-        setView(nextView);
+        setManualView(nextView);
       }
       scrollMainToTop();
     },
     [view, scrollMainToTop]
   );
 
-  const handleGoHome = useCallback(() => {
+  const handleGoWelcome = useCallback(() => {
     setDrawerOpen(false);
     setHistory([]);
-    setView('home');
+    setManualView('welcome');
     scrollMainToTop();
   }, [scrollMainToTop]);
 
   const handleBack = useCallback(() => {
     setDrawerOpen(false);
     if (history.length === 0) {
-      setView('home');
+      setManualView('welcome');
     } else {
       const next = history[history.length - 1];
       setHistory((prev) => prev.slice(0, -1));
-      setView(next);
+      setManualView(next);
     }
     scrollMainToTop();
   }, [history, scrollMainToTop]);
+
+  const handleWorkspaceRedirect = useCallback(
+    (workspace: WorkspaceRole) => {
+      setDrawerOpen(false);
+      setHistory([]);
+    setManualView(workspaceToView(workspace));
+      scrollMainToTop();
+    },
+    [scrollMainToTop]
+  );
+
+  const handleSwitchWorkspace = useCallback(
+    (workspace: WorkspaceRole) => {
+      if (switchWorkspace(workspace)) {
+        handleWorkspaceRedirect(workspace);
+      }
+    },
+    [switchWorkspace, handleWorkspaceRedirect]
+  );
+
+  const handleLogout = useCallback(async () => {
+    await logout();
+    setDrawerOpen(false);
+    setHistory([]);
+    setManualView('welcome');
+    scrollMainToTop();
+  }, [logout, scrollMainToTop]);
+
+  const handleRequireVerify = useCallback(
+    (email: string, devToken?: string) => {
+      setAuthEmailCtx(email);
+      setDevVerifyToken(devToken);
+      navigateTo('verifyEmail');
+    },
+    [navigateTo]
+  );
+
+  const handleForgotPassword = useCallback(
+    (email = '') => {
+      setAuthEmailCtx(email);
+      navigateTo('forgotPassword');
+    },
+    [navigateTo]
+  );
 
   const handleSelectTopic = useCallback(
     (topicId: TopicId) => {
       setSelectedTopicId(topicId);
       setDrawerOpen(false);
       setHistory((prev) => [...prev, view]);
-      setView('topicDetail');
+      setManualView('topicDetail');
       scrollMainToTop();
     },
     [view, scrollMainToTop]
@@ -203,7 +289,7 @@ export function App() {
     (prompt: string) => {
       setDrawerOpen(false);
       setHistory((prev) => [...prev, view]);
-      setView('navigator');
+      setManualView('navigator');
       handleSendMessage(prompt);
     },
     [view, handleSendMessage]
@@ -214,13 +300,18 @@ export function App() {
       <Header
         lang={lang}
         t={t}
+        authT={authT}
         view={view}
         drawerOpen={drawerOpen}
         onToggleDrawer={() => setDrawerOpen((o) => !o)}
         onBack={handleBack}
-        onGoHome={handleGoHome}
+        onGoHome={handleGoWelcome}
         onNavigate={navigateTo}
         onSelectLang={setLang}
+        onSwitchWorkspace={handleSwitchWorkspace}
+        onOpenSettings={() => navigateTo('accountSettings')}
+        onLogout={handleLogout}
+        onGoLogin={() => navigateTo('login')}
       />
 
       <main
@@ -231,6 +322,140 @@ export function App() {
             : 'overflow-y-auto scroll-area'
         }`}
       >
+        {/* Phase 1 Portal Selection & Authentication Views */}
+        {view === 'welcome' && (
+          <WelcomePortalView
+            t={authT}
+            isLocalFallback={isLocalFallback}
+            onSelectCommunity={() => navigateTo('registerCommunity')}
+            onSelectBusiness={() => navigateTo('businessRole')}
+            onSignIn={() => navigateTo('login')}
+            onExploreGuides={() => navigateTo('home')}
+          />
+        )}
+        {view === 'businessRole' && (
+          <BusinessRoleView
+            t={authT}
+            onSelectOrganisation={() => navigateTo('registerOrganisation')}
+            onSelectProvider={() => navigateTo('registerProvider')}
+            onBackToWelcome={handleGoWelcome}
+          />
+        )}
+        {view === 'registerCommunity' && (
+          <CommunityRegisterView
+            lang={lang}
+            t={authT}
+            onSuccessVerify={handleRequireVerify}
+            onSignedIn={() => handleWorkspaceRedirect('community')}
+            onGoLogin={() => navigateTo('login')}
+            onForgotPassword={() => handleForgotPassword('')}
+          />
+        )}
+        {view === 'registerOrganisation' && (
+          <OrganisationRegisterView
+            lang={lang}
+            t={authT}
+            onSuccessVerify={handleRequireVerify}
+            onSignedIn={() => handleWorkspaceRedirect('organisation')}
+            onGoLogin={() => navigateTo('login')}
+          />
+        )}
+        {view === 'registerProvider' && (
+          <ProviderRegisterView
+            lang={lang}
+            t={authT}
+            onSuccessVerify={handleRequireVerify}
+            onSignedIn={() => handleWorkspaceRedirect('provider')}
+            onGoLogin={() => navigateTo('login')}
+          />
+        )}
+        {view === 'login' && (
+          <LoginView
+            t={authT}
+            isLocalFallback={isLocalFallback}
+            initialEmail={authEmailCtx}
+            onAuthenticated={handleWorkspaceRedirect}
+            onRequireVerify={handleRequireVerify}
+            onForgotPassword={handleForgotPassword}
+            onGoWelcome={handleGoWelcome}
+          />
+        )}
+        {view === 'verifyEmail' && (
+          <VerifyEmailView
+            t={authT}
+            email={authEmailCtx}
+            devToken={devVerifyToken}
+            onVerified={handleWorkspaceRedirect}
+            onBackToLogin={() => navigateTo('login')}
+          />
+        )}
+        {view === 'forgotPassword' && (
+          <ForgotPasswordView
+            t={authT}
+            initialEmail={authEmailCtx}
+            onBackToLogin={() => navigateTo('login')}
+          />
+        )}
+
+        {/* Protected Workspace Dashboards */}
+        {view === 'dashboardCommunity' && (
+          <ProtectedRoute
+            allowedRoles={['community']}
+            onRequireLogin={() => navigateTo('login')}
+            onRedirectWorkspace={handleWorkspaceRedirect}
+            labels={authT.protectedRoute}
+          >
+            <CommunityDashboardView
+              t={t}
+              authT={authT}
+              onNavigate={navigateTo}
+            />
+          </ProtectedRoute>
+        )}
+        {view === 'dashboardOrganisation' && (
+          <ProtectedRoute
+            allowedRoles={['organisation']}
+            onRequireLogin={() => navigateTo('login')}
+            onRedirectWorkspace={handleWorkspaceRedirect}
+            labels={authT.protectedRoute}
+          >
+            <OrganisationDashboardView
+              t={t}
+              authT={authT}
+              onNavigate={navigateTo}
+            />
+          </ProtectedRoute>
+        )}
+        {view === 'dashboardProvider' && (
+          <ProtectedRoute
+            allowedRoles={['provider']}
+            onRequireLogin={() => navigateTo('login')}
+            onRedirectWorkspace={handleWorkspaceRedirect}
+            labels={authT.protectedRoute}
+          >
+            <ProviderDashboardView
+              t={t}
+              authT={authT}
+              onNavigate={navigateTo}
+            />
+          </ProtectedRoute>
+        )}
+        {view === 'accountSettings' && (
+          <ProtectedRoute
+            onRequireLogin={() => navigateTo('login')}
+            onRedirectWorkspace={handleWorkspaceRedirect}
+            labels={authT.protectedRoute}
+          >
+            <AccountSettingsView
+              lang={lang}
+              t={authT}
+              onSwitchWorkspace={handleSwitchWorkspace}
+              onForgotPassword={handleForgotPassword}
+            />
+          </ProtectedRoute>
+        )}
+
+        {/* Existing Public Views (Preserved Intact) */}
         {view === 'home' && <HomeView t={t} onNavigate={navigateTo} />}
         {view === 'navigator' && (
           <NavigatorView
@@ -274,7 +499,7 @@ export function App() {
           />
         )}
         {view === 'help' && (
-          <GetHelpView lang={lang} t={t} onGoHome={handleGoHome} />
+          <GetHelpView lang={lang} t={t} onGoHome={handleGoWelcome} />
         )}
       </main>
 
@@ -282,10 +507,15 @@ export function App() {
         open={drawerOpen}
         lang={lang}
         t={t}
+        authT={authT}
         activeView={view}
         onClose={() => setDrawerOpen(false)}
         onNavigate={navigateTo}
         onSelectLang={setLang}
+        onSwitchWorkspace={handleSwitchWorkspace}
+        onOpenSettings={() => navigateTo('accountSettings')}
+        onLogout={handleLogout}
+        onGoLogin={() => navigateTo('login')}
       />
     </div>
   );

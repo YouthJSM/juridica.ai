@@ -8,19 +8,28 @@ import {
   LayoutGrid,
   MessageCircle,
   ShieldAlert,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { useEffect } from 'react';
+import type { AuthTranslationPack } from '../data/authTranslations';
 import type { Language, TranslationPack, ViewId } from '../types';
+import type { WorkspaceRole } from '../types/auth';
+import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 
 interface SideDrawerProps {
   open: boolean;
   lang: Language;
   t: TranslationPack;
+  authT: AuthTranslationPack;
   activeView: ViewId;
   onClose: () => void;
   onNavigate: (view: ViewId) => void;
   onSelectLang: (lang: Language) => void;
+  onSwitchWorkspace: (workspace: WorkspaceRole) => void;
+  onOpenSettings: () => void;
+  onLogout: () => void;
+  onGoLogin: () => void;
 }
 
 const LANGUAGES: Language[] = ['EN', 'PT', 'ZU'];
@@ -29,10 +38,15 @@ export function SideDrawer({
   open,
   lang,
   t,
+  authT,
   activeView,
   onClose,
   onNavigate,
   onSelectLang,
+  onSwitchWorkspace,
+  onOpenSettings,
+  onLogout,
+  onGoLogin,
 }: SideDrawerProps) {
   useEffect(() => {
     if (!open) return;
@@ -53,6 +67,7 @@ export function SideDrawer({
     {
       heading: t.drawerGroups.core,
       items: [
+        { id: 'welcome', label: authT.welcome.chooseHeading, icon: Sparkles },
         { id: 'home', label: t.nav.home, icon: Home },
         { id: 'navigator', label: t.nav.navigator, icon: MessageCircle },
         { id: 'topics', label: t.nav.topics, icon: LayoutGrid },
@@ -157,32 +172,48 @@ export function SideDrawer({
           ))}
         </nav>
 
-        {/* Footer: Quick language switcher + compact disclaimer badge */}
-        <div className="p-4 border-t border-[#E5EBE7] bg-[#F8FAF9] space-y-3">
-          <div>
-            <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#4A5A50] mb-1.5 px-0.5">
-              {t.drawer.languageLabel}
-            </p>
-            <div className="grid grid-cols-3 bg-white p-1 rounded-xl border border-[#E5EBE7] gap-1">
-              {LANGUAGES.map((code) => {
-                const active = lang === code;
-                return (
-                  <button
-                    key={code}
-                    type="button"
-                    onClick={() => onSelectLang(code)}
-                    aria-pressed={active}
-                    className={`py-1.5 rounded-lg text-[11.5px] font-bold transition cursor-pointer ${
-                      active
-                        ? 'bg-[#145A32] text-white shadow-xs'
-                        : 'text-[#4A5A50] hover:text-[#145A32] hover:bg-[#E6F4EC]/60'
-                    }`}
-                  >
-                    {code}
-                  </button>
-                );
-              })}
-            </div>
+        {/* Footer: Workspace Switcher + Language + Disclaimer */}
+        <div className="p-3.5 border-t border-[#E5EBE7] bg-[#F8FAF9] space-y-3">
+          <WorkspaceSwitcher
+            t={authT}
+            variant="drawer"
+            onSwitchWorkspace={(ws) => {
+              onClose();
+              onSwitchWorkspace(ws);
+            }}
+            onOpenSettings={() => {
+              onClose();
+              onOpenSettings();
+            }}
+            onLogout={() => {
+              onClose();
+              onLogout();
+            }}
+            onGoLogin={() => {
+              onClose();
+              onGoLogin();
+            }}
+          />
+
+          <div className="grid grid-cols-3 bg-white p-1 rounded-xl border border-[#E5EBE7] gap-1">
+            {LANGUAGES.map((code) => {
+              const active = lang === code;
+              return (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => onSelectLang(code)}
+                  aria-pressed={active}
+                  className={`py-1.5 rounded-lg text-[11.5px] font-bold transition cursor-pointer ${
+                    active
+                      ? 'bg-[#145A32] text-white shadow-xs'
+                      : 'text-[#4A5A50] hover:text-[#145A32] hover:bg-[#E6F4EC]/60'
+                  }`}
+                >
+                  {code}
+                </button>
+              );
+            })}
           </div>
 
           <div className="rounded-xl bg-[#FCF2F2] border border-[#F0C8CB] px-3 py-2 flex items-start gap-2">
